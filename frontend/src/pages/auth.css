@@ -1,0 +1,50 @@
+/* FindIt auth pages. Palette taken from the team's design screenshots.
+   Member 5: map these variables to the shared design tokens when the design system lands. */
+.auth-page {
+  --auth-bg: #0b1322;
+  --auth-card: #141f36;
+  --auth-line: #27365a;
+  --auth-heading: #a9c4f5;
+  --auth-text: #e6ecfa;
+  --auth-muted: #8fa0c4;
+  --auth-error: #ff8a80;
+  --auth-focus: #ffb81c;
+  min-height: calc(100vh - 4rem);
+  display: grid;
+  place-items: start center;
+  padding: 3rem 1.5rem;
+  background: var(--auth-bg);
+  color: var(--auth-text);
+}
+.auth-card {
+  width: 100%;
+  max-width: 28rem;
+  background: var(--auth-card);
+  border: 1px solid var(--auth-line);
+  border-radius: 16px;
+  padding: 2rem;
+}
+.auth-card h1 { margin: 0 0 1.5rem; font-size: 2rem; color: var(--auth-heading); line-height: 1.1; }
+.auth-field { margin-bottom: 1.1rem; }
+.auth-field label { display: block; margin-bottom: .4rem; font-weight: 600; font-size: .95rem; color: var(--auth-heading); }
+.auth-field input {
+  width: 100%; box-sizing: border-box; padding: .8rem .9rem; font: inherit; color: var(--auth-text);
+  background: var(--auth-card); border: 1px solid var(--auth-line); border-radius: 10px;
+}
+.auth-field input::placeholder { color: var(--auth-muted); }
+.auth-field input[aria-invalid="true"] { border-color: var(--auth-error); }
+.auth-field .auth-hint { margin: .35rem 0 0; font-size: .85rem; color: var(--auth-muted); }
+.auth-field .auth-field-error { margin: .35rem 0 0; font-size: .85rem; color: var(--auth-error); }
+.auth-error {
+  margin-bottom: 1rem; padding: .7rem .9rem; border-radius: 10px;
+  border: 1px solid var(--auth-error); color: var(--auth-error); background: rgba(255,138,128,.08);
+}
+.auth-submit {
+  width: 100%; padding: .85rem; margin-top: .4rem; border: 0; border-radius: 999px; cursor: pointer;
+  background: var(--auth-heading); color: #0b1322; font: inherit; font-weight: 700;
+}
+.auth-submit:hover:not(:disabled) { filter: brightness(1.08); }
+.auth-submit:disabled { opacity: .55; cursor: not-allowed; }
+.auth-switch { margin: 1.25rem 0 0; text-align: center; color: var(--auth-muted); }
+.auth-switch a { color: var(--auth-heading); font-weight: 600; }
+.auth-page :focus-visible { outline: 3px solid var(--auth-focus); outline-offset: 2px; }
