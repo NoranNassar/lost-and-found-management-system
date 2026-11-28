@@ -4,10 +4,11 @@
   background: #101d3a;
   color: white;
   padding: 60px 7%;
+  box-sizing: border-box;
 }
 
 .dashboard-header {
-  margin-bottom: 45px;
+  margin-bottom: 40px;
 }
 
 .dashboard-header span {
@@ -25,6 +26,7 @@
   color: #d1d9e8;
 }
 
+/* Statistics Cards */
 .dashboard-stats {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -36,7 +38,7 @@
   background: #1d3155;
   border: 1px solid #344b70;
   border-radius: 15px;
-  padding: 28px;
+  padding: 30px;
   text-align: center;
 }
 
@@ -47,14 +49,22 @@
 
 .dashboard-stat p {
   color: #f4d34e;
-  font-size: 35px;
+  font-size: 38px;
   font-weight: bold;
-  margin-top: 15px;
+  margin: 15px 0 0;
 }
 
-.dashboard-reports h2 {
+/* Recent Reports */
+.dashboard-reports,
+.dashboard-matches {
+  margin-bottom: 55px;
+}
+
+.dashboard-reports h2,
+.dashboard-matches h2 {
   color: #f4d34e;
   margin-bottom: 25px;
+  font-size: 25px;
 }
 
 .reports-container {
@@ -63,24 +73,30 @@
   gap: 22px;
 }
 
-.report-card {
+.report-card,
+.match-card {
   background: #1d3155;
   border: 1px solid #344b70;
   border-radius: 15px;
   padding: 25px;
 }
 
-.report-card h3 {
+.report-card h3,
+.match-card h3 {
   margin: 18px 0;
+  color: white;
 }
 
-.report-card p {
+.report-card p,
+.match-card p {
   color: #d1d9e8;
   font-size: 14px;
   margin: 12px 0;
 }
 
-.report-type {
+.report-type,
+.match-label {
+  display: inline-block;
   padding: 7px 14px;
   border-radius: 20px;
   font-size: 12px;
@@ -97,16 +113,68 @@
   color: #176b36;
 }
 
-@media (max-width: 700px) {
-  .dashboard-stats {
-    grid-template-columns: 1fr;
-  }
+/* Suggested Matches */
+.matches-container {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 22px;
+}
 
-  .reports-container {
+.match-card {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 15px;
+}
+
+.match-info {
+  min-width: 0;
+}
+
+.match-label.high {
+  background: #d5f5df;
+  color: #176b36;
+}
+
+.match-label.possible {
+  background: #fff0c2;
+  color: #946200;
+}
+
+.match-score {
+  text-align: center;
+  flex-shrink: 0;
+}
+
+.match-score strong {
+  color: #f4d34e;
+  font-size: 30px;
+}
+
+.match-score p {
+  font-size: 12px;
+}
+
+/* Responsive Design */
+@media (max-width: 800px) {
+  .dashboard-stats,
+  .reports-container,
+  .matches-container {
     grid-template-columns: 1fr;
   }
 
   .dashboard-header h1 {
     font-size: 28px;
+  }
+}
+
+@media (max-width: 450px) {
+  .dashboard-page {
+    padding: 35px 5%;
+  }
+
+  .match-card {
+    align-items: flex-start;
+    flex-direction: column;
   }
 }

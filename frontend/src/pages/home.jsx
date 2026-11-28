@@ -4,6 +4,25 @@ import { Link } from "react-router-dom";
 import "./home.css";
 import { getItems } from "../api";
 
+const categories = [
+  { name: "Electronics", icon: "📱" },
+  { name: "Bags", icon: "🎒" },
+  { name: "Accessories", icon: "⌚" },
+  { name: "Books", icon: "📚" },
+  { name: "Clothing", icon: "👕" },
+  { name: "Keys", icon: "🔑" },
+  { name: "Documents", icon: "🪪" },
+  { name: "Other", icon: "📦" },
+];
+
+function getItemIcon(category) {
+  const found = categories.find(
+    (item) => item.name.toLowerCase() === (category || "").toLowerCase()
+  );
+
+  return found ? found.icon : "📦";
+}
+
 function Home() {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -21,7 +40,7 @@ function Home() {
         ...filters,
       });
 
-      setItems(data);
+      setItems(Array.isArray(data) ? data : []);
     } catch (err) {
       setError("Could not load recent reports.");
     } finally {
@@ -35,7 +54,10 @@ function Home() {
 
   function handleSearch(event) {
     event.preventDefault();
-    loadItems(keyword.trim() ? { keyword: keyword.trim() } : {});
+
+    loadItems(
+      keyword.trim() ? { keyword: keyword.trim() } : {}
+    );
   }
 
   function handleCategory(category) {
@@ -45,120 +67,88 @@ function Home() {
   return (
     <div className="home">
 
-      {/* Hero */}
+      {/* Hero Section */}
       <section className="hero">
         <div className="hero-content">
-          <span className="hero-label">WELCOME TO FINDIT</span>
 
           <h1>
-            Lost Something?
+            Lost something?
             <br />
-            <span>Let's Find It Together!</span>
+            Let's help you find it.
           </h1>
 
           <p>
-            FindIt is your university lost and found platform.
-            Report lost belongings, discover found items, and
-            reconnect with what matters to you.
+            Report what you lost, publish what you found,
+            and get matched with the person on campus
+            looking for the same thing.
           </p>
 
-          <div className="hero-buttons">
-            <Link to="/report" className="primary-button">
-              Report Lost Item
-            </Link>
-
-            <Link to="/browse" className="secondary-button">
-              Browse Items
-            </Link>
-          </div>
-
+          {/* Search */}
           <form className="search-bar" onSubmit={handleSearch}>
-            <span className="search-icon">⌕</span>
-
             <input
               type="text"
-              placeholder="What are you looking for?"
+              placeholder='Search "black phone", "ID card"...'
               value={keyword}
               onChange={(event) => setKeyword(event.target.value)}
             />
 
             <button type="submit">Search</button>
           </form>
+
+          {/* Categories */}
+          <div className="category-container">
+            {categories.map((category) => (
+              <button
+                type="button"
+                className="category-card"
+                key={category.name}
+                onClick={() => handleCategory(category.name)}
+              >
+                {category.icon} {category.name}
+              </button>
+            ))}
+          </div>
+
+          {/* Hero Buttons */}
+          <div className="hero-buttons">
+            <Link to="/dashboard" className="primary-button">
+              Report Lost Item
+            </Link>
+
+            <a href="#recent-items" className="secondary-button">
+              Browse Items
+            </a>
+          </div>
+
         </div>
       </section>
 
       {/* Statistics */}
       <section className="statistics">
         <div className="stat-card">
-          <span className="stat-icon">🔎</span>
-          <h3>Easy Search</h3>
-          <p>Find your missing belongings quickly.</p>
+          <h2>133</h2>
+          <p>Items reported lost</p>
         </div>
 
         <div className="stat-card">
-          <span className="stat-icon">📦</span>
-          <h3>Lost & Found</h3>
-          <p>Report items and browse available reports.</p>
+          <h2>146</h2>
+          <p>Items found</p>
         </div>
 
         <div className="stat-card">
-          <span className="stat-icon">🤝</span>
-          <h3>Reconnect</h3>
-          <p>Help items find their way back to their owners.</p>
-        </div>
-      </section>
-
-      {/* Categories */}
-      <section className="categories">
-        <div className="section-heading">
-          <span>EXPLORE ITEMS</span>
-          <h2>Browse Categories</h2>
-          <p>Choose a category to find what you are looking for.</p>
-        </div>
-
-        <div className="category-container">
-
-          <button
-            className="category-card"
-            onClick={() => handleCategory("Electronics")}
-          >
-            <span>💻</span>
-            <h3>Electronics</h3>
-          </button>
-
-          <button
-            className="category-card"
-            onClick={() => handleCategory("Bags")}
-          >
-            <span>🎒</span>
-            <h3>Bags</h3>
-          </button>
-
-          <button
-            className="category-card"
-            onClick={() => handleCategory("Accessories")}
-          >
-            <span>⌚</span>
-            <h3>Accessories</h3>
-          </button>
-
-          <button
-            className="category-card"
-            onClick={() => handleCategory("Books")}
-          >
-            <span>📚</span>
-            <h3>Books</h3>
-          </button>
-
+          <h2>96</h2>
+          <p>Returned to owners</p>
         </div>
       </section>
 
       {/* Recent Reports */}
-      <section className="recent-items">
-        <div className="section-heading">
-          <span>RECENT ACTIVITY</span>
-          <h2>Recent Lost & Found Reports</h2>
-          <p>Check the latest items reported around campus.</p>
+      <section className="recent-items" id="recent-items">
+
+        <div className="recent-heading">
+          <h2>Recently reported</h2>
+          <a href="#recent-items" className="see-all-button">
+            See all
+          </a>
         </div>
 
         {loading && <p>Loading reports...</p>}
@@ -169,41 +159,49 @@ function Home() {
           <p>No reports available yet.</p>
         )}
 
-        {!loading && !error && (
-          <div className="category-container">
+        {!loading && !error && items.length > 0 && (
+          <div className="items-container">
+
             {items.map((item) => (
               <div className="item-card" key={item.id}>
 
-                <span className={`item-type ${item.report_type}`}>
-                  {item.report_type}
-                </span>
+                <div className="item-image">
+                  <span>{getItemIcon(item.category)}</span>
 
-                <h3>{item.title}</h3>
+                  <span
+                    className={`item-type ${
+                      (item.report_type || "").toLowerCase()
+                    }`}
+                  >
+                    {item.report_type}
+                  </span>
+                </div>
 
-                <p><strong>Category:</strong> {item.category}</p>
-                <p><strong>Color:</strong> {item.color || "Not specified"}</p>
-                <p><strong>Location:</strong> {item.location}</p>
-                <p><strong>Date:</strong> {item.event_date}</p>
+                <div className="item-details">
+                  <span className="item-id">
+                    LF-{String(item.id).padStart(4, "0")}
+                  </span>
+
+                  <h3>{item.title}</h3>
+
+                  <p>
+                    {getItemIcon(item.category)} {item.category}
+                    {"  "} • 📍 {item.location}
+                  </p>
+
+                  <p>▣ {item.event_date}</p>
+
+                  <button type="button" className="details-button">
+                    View details
+                  </button>
+                </div>
 
               </div>
             ))}
+
           </div>
         )}
 
-        <Link to="/browse" className="view-all-button">
-          View All Items
-        </Link>
-      </section>
-
-      {/* About */}
-      <section className="about-section">
-        <span>ABOUT FINDIT</span>
-        <h2>Helping Students Find What They Lost</h2>
-        <p>
-          FindIt makes the lost and found process easier for
-          university students. Report missing belongings,
-          explore found items, and help your campus community.
-        </p>
       </section>
 
     </div>
