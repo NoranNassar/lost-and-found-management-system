@@ -1,9 +1,12 @@
-"""Auth tests. Run from the REPO ROOT:  pytest backend/tests/test_auth.py -q
+﻿"""Auth tests. Run from the REPO ROOT:  python -m pytest backend/tests/test_auth.py -q
 Uses in-memory SQLite and only creates the auth tables, so no Postgres is needed."""
 import os
 
 os.environ.setdefault("SECRET_KEY", "test-secret-key-that-is-at-least-32-chars-long")
 
+from datetime import timedelta
+
+import jwt as pyjwt
 import pytest
 from fastapi import Depends, FastAPI
 from fastapi.testclient import TestClient
@@ -11,10 +14,12 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
+from backend.core.config import JWT_ALGORITHM, SECRET_KEY
 from backend.core.deps import require_role
 from backend.core.security import hash_password, verify_password
 from backend.database import get_db
-from backend.models.user import RevokedToken, User
+from backend.models.user import LoginAttempt, RevokedToken, User
+from backend.routers import auth as auth_module
 from backend.routers.auth import router as auth_router
 
 USER = {"email": "sara@uni.edu", "full_name": "Sara Ali", "password": "Secret123"}
@@ -25,6 +30,7 @@ def client():
     engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
     User.__table__.create(engine)
     RevokedToken.__table__.create(engine)
+    LoginAttempt.__table__.create(engine)
     Session = sessionmaker(bind=engine, autoflush=False)
 
     def override_get_db():
@@ -119,3 +125,45 @@ def test_logout_revokes_token(client):
 def test_role_guard_blocks_students(client):
     register(client)
     assert client.get("/admin-only", headers=auth_header(client)).status_code == 403
+
+
+def test_token_lifetime_is_at_most_3_hours(client):
+    register(client)
+    token = login(client).json()["access_token"]
+    p = pyjwt.decode(token, SECRET_KEY, algorithms=[JWT_ALGORITHM])
+    assert 0 < p["exp"] - p["iat"] <= 3 * 60 * 60
+
+
+def test_account_locks_after_5_failed_attempts(client):
+    register(client)
+    for _ in range(4):
+        assert login(client, password="WrongPass1").status_code == 401
+    r = login(client, password="WrongPass1")
+    assert r.status_code == 429 and "Retry-After" in r.headers
+    assert login(client).status_code == 429  # even the correct password is refused while locked
+
+
+def test_lock_expires_after_5_minutes(client, monkeypatch):
+    register(client)
+    for _ in range(5):
+        login(client, password="WrongPass1")
+    assert login(client).status_code == 429
+    real = auth_module._utcnow
+    monkeypatch.setattr(auth_module, "_utcnow", lambda: real() + timedelta(minutes=5, seconds=5))
+    assert login(client).status_code == 200
+
+
+def test_successful_login_resets_failed_counter(client):
+    register(client)
+    for _ in range(4):
+        assert login(client, password="WrongPass1").status_code == 401
+    assert login(client).status_code == 200
+    for _ in range(4):
+        assert login(client, password="WrongPass1").status_code == 401  # counter restarted
+    assert login(client).status_code == 200
+
+
+def test_lockout_also_applies_to_unknown_emails(client):
+    for _ in range(4):
+        assert login(client, email="ghost@uni.edu", password="x").status_code == 401
+    assert login(client, email="ghost@uni.edu", password="x").status_code == 429
