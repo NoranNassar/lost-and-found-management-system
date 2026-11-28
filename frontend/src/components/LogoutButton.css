@@ -1,0 +1,13 @@
+﻿.logout-btn {
+  padding: .55rem 1.1rem;
+  border: 1px solid #a9c4f5;
+  border-radius: 999px;
+  background: transparent;
+  color: #a9c4f5;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.logout-btn:hover:not(:disabled) { background: #a9c4f5; color: #0b1322; }
+.logout-btn:disabled { opacity: .55; cursor: not-allowed; }
+.logout-btn:focus-visible { outline: 3px solid #ffb81c; outline-offset: 2px; }
