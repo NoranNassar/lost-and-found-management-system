@@ -86,12 +86,19 @@ def browse_items(
 
     # Keyword Search
     if keyword and keyword.strip():
-        search = f"%{keyword.strip()}%"
+        escaped_keyword = (
+            keyword.strip()
+            .replace("\\", "\\\\")
+            .replace("%", "\\%")
+            .replace("_", "\\_")
+        )
+
+        search = f"%{escaped_keyword}%"
 
         statement = statement.where(
             or_(
-                Item.title.ilike(search),
-                Item.description.ilike(search)
+                Item.title.ilike(search, escape="\\"),
+                Item.description.ilike(search, escape="\\")
             )
         )
 
