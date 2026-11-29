@@ -17,3 +17,5 @@ __pycache__/
 
 # Testing cache
 .pytest_cache/
+
+/frontend/node_modules/
