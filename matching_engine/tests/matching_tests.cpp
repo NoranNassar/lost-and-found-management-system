@@ -29,9 +29,9 @@ int main() {
                     "Black leather wallet", "Library",
                     "2026-11-28", "found");
 
-    Item partialMatch(3, "Wallet", "Accessories", "Black",
-                      "Different description", "Different location",
-                      "Different date", "found");
+   Item partialMatch(3, "Wallet", "Accessories", "Black",
+                  "Black leather wallet", "Different location",
+                  "Different date", "found");
 
     Item differentItem(4, "Bottle", "Bottle", "Blue",
                        "Plastic bottle", "Cafeteria",
