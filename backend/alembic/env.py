@@ -1,0 +1,58 @@
+
+from logging.config import fileConfig
+
+from alembic import context
+
+from backend.database import Base, engine
+
+# Import database models so Alembic detects their tables
+from backend.models.user import User, RevokedToken
+from backend.models.item import Item
+
+
+# Alembic configuration
+config = context.config
+
+# Configure logging
+if config.config_file_name is not None:
+    fileConfig(config.config_file_name)
+
+
+# SQLAlchemy model metadata
+target_metadata = Base.metadata
+
+
+def run_migrations_offline() -> None:
+    """Run migrations without a live database connection."""
+
+    context.configure(
+        url=engine.url,
+        target_metadata=target_metadata,
+        literal_binds=True,
+        dialect_opts={"paramstyle": "named"},
+        compare_type=True,
+    )
+
+    with context.begin_transaction():
+        context.run_migrations()
+
+
+def run_migrations_online() -> None:
+    """Run migrations using a PostgreSQL connection."""
+
+    with engine.connect() as connection:
+
+        context.configure(
+            connection=connection,
+            target_metadata=target_metadata,
+            compare_type=True,
+        )
+
+        with context.begin_transaction():
+            context.run_migrations()
+
+
+if context.is_offline_mode():
+    run_migrations_offline()
+else:
+    run_migrations_online()
