@@ -3,6 +3,8 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from backend.routers.items import router as items_router
+from backend.routers.items import router as items_router
+from backend.routers.auth import router as auth_router
 
 
 app = FastAPI(
@@ -43,3 +45,4 @@ def health_check():
 
 # Register Routers
 app.include_router(items_router)
+app.include_router(auth_router)
