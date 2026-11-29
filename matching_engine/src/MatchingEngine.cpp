@@ -92,7 +92,7 @@ MatchResult MatchingEngine::calculateMatch(const Item& x, const Item& y){
     else{
         label = "Low Potential Match";
     }
-    MatchResult obj(x, totalScore, categoryScore, colorScore, descriptionScore, locationScore, dateScore, label);
+    MatchResult obj(y, totalScore, categoryScore, colorScore, descriptionScore, locationScore, dateScore, label);
     return obj;
 }
 
