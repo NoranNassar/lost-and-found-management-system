@@ -118,7 +118,7 @@ vector<MatchResult> MatchingEngine::findMatches(const Item& x, const vector<Item
              return a.getScore() > b.getScore();
          });
     if (results.size() > 5) {
-        results.resize(5);
-    }
+    results.erase(results.begin() + 5, results.end());
+}
     return results;
 }
