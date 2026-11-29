@@ -1,8 +1,8 @@
-﻿import math
+import math
 from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -33,6 +33,44 @@ def _locked_error(seconds: int) -> HTTPException:
     )
 
 
+def _record_failed_login(db: Session, email: str, now: datetime) -> int:
+    """Count one failed login. Returns the lock time in seconds (0 = not locked).
+
+    Safe when two requests fail for the same email at the same moment: the counter row is locked
+    (SELECT ... FOR UPDATE on PostgreSQL), and a lost race on the first INSERT is retried
+    instead of crashing with a 500."""
+    for _ in range(3):
+        row = db.scalar(
+            select(LoginAttempt)
+            .where(LoginAttempt.email == email)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+        if row is None:
+            row = LoginAttempt(email=email, failed_count=0)
+            db.add(row)
+            try:
+                db.flush()
+            except IntegrityError:  # another request created the row first: retry and lock it
+                db.rollback()
+                continue
+        if row.locked_until and _as_utc(row.locked_until) > now:  # another request just locked it
+            remaining = math.ceil((_as_utc(row.locked_until) - now).total_seconds())
+            db.rollback()
+            return remaining
+        if row.locked_until:  # an old lock has expired
+            row.locked_until = None
+            row.failed_count = 0
+        row.failed_count += 1
+        locked = row.failed_count >= MAX_FAILED_LOGINS
+        if locked:
+            row.locked_until = now + timedelta(minutes=LOCKOUT_MINUTES)
+            row.failed_count = 0
+        db.commit()
+        return LOCKOUT_MINUTES * 60 if locked else 0
+    raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "Please try again")
+
+
 @router.post("/register", response_model=UserOut, status_code=status.HTTP_201_CREATED)
 def register(data: UserCreate, db: Session = Depends(get_db)):
     if db.scalar(select(User).where(User.email == data.email)):
@@ -61,25 +99,14 @@ def login(data: LoginRequest, db: Session = Depends(get_db)):
     valid = verify_password(data.password, user.hashed_password if user else None)
 
     if not (user and valid and user.is_active):
-        if attempt is None:
-            attempt = LoginAttempt(email=data.email, failed_count=0)
-            db.add(attempt)
-        if attempt.locked_until and _as_utc(attempt.locked_until) <= now:  # an old lock has expired
-            attempt.locked_until = None
-            attempt.failed_count = 0
-        attempt.failed_count += 1
-        locked = attempt.failed_count >= MAX_FAILED_LOGINS
-        if locked:
-            attempt.locked_until = now + timedelta(minutes=LOCKOUT_MINUTES)
-            attempt.failed_count = 0
-        db.commit()
-        if locked:
-            raise _locked_error(LOCKOUT_MINUTES * 60)
+        locked_seconds = _record_failed_login(db, data.email, now)
+        if locked_seconds:
+            raise _locked_error(locked_seconds)
         # Same message for unknown email and wrong password.
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Incorrect email or password")
 
     if attempt:  # successful login resets the counter
-        db.delete(attempt)
+        db.execute(delete(LoginAttempt).where(LoginAttempt.email == data.email))
         db.commit()
     return TokenResponse(access_token=create_access_token(user.id))
 

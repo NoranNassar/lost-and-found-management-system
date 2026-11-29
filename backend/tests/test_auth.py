@@ -1,4 +1,4 @@
-﻿"""Auth tests. Run from the REPO ROOT:  python -m pytest backend/tests/test_auth.py -q
+"""Auth tests. Run from the REPO ROOT:  python -m pytest backend/tests/test_auth.py -q
 Uses in-memory SQLite and only creates the auth tables, so no Postgres is needed."""
 import os
 
@@ -167,3 +167,19 @@ def test_lockout_also_applies_to_unknown_emails(client):
     for _ in range(4):
         assert login(client, email="ghost@uni.edu", password="x").status_code == 401
     assert login(client, email="ghost@uni.edu", password="x").status_code == 429
+def test_lost_insert_race_does_not_return_500(client, monkeypatch):
+    """Two failed logins for the same email at the same moment used to crash with a 500."""
+    from sqlalchemy.exc import IntegrityError
+    from sqlalchemy.orm import Session as SASession
+    register(client)
+    real_flush = SASession.flush
+    calls = {"n": 0}
+    def flaky_flush(self, *args, **kwargs):
+        if any(isinstance(o, LoginAttempt) for o in self.new):
+            calls["n"] += 1
+            if calls["n"] == 1:  # the first INSERT of the counter row loses the race
+                raise IntegrityError("INSERT", {}, Exception("duplicate key"))
+        return real_flush(self, *args, **kwargs)
+    monkeypatch.setattr(SASession, "flush", flaky_flush)
+    assert login(client, password="WrongPass1").status_code == 401
+    assert calls["n"] == 2  # it retried instead of failing

@@ -1,4 +1,4 @@
-﻿import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { fetchMe, loginUser, logoutUser, registerUser } from "../api/authApi";
 
 const TOKEN_KEY = "lf_token";
