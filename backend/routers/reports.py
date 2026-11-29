@@ -66,3 +66,24 @@ def create_item(
         raise
 
     return new_item
+
+@router.get(
+    "/my-reports",
+    response_model=list[ItemResponse]
+)
+def get_my_reports(
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    statement = (
+        select(Item)
+        .where(Item.user_id == user.id)
+        .order_by(
+            Item.created_at.desc(),
+            Item.id.desc()
+        )
+    )
+
+    reports = db.scalars(statement).all()
+
+    return reports
