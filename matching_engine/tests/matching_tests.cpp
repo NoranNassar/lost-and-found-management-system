@@ -70,6 +70,11 @@ int main() {
     };
 
     vector<MatchResult> results = engine.findMatches(lostItem, items);
+    for (const MatchResult& result : results) {
+    cout << "ID: " << result.getItem().getId()
+         << " | Type: " << result.getItem().getReportType()
+         << " | Score: " << result.getScore() << endl;
+}
 
     check(results.size() == 2,
           "Only qualifying opposite-type matches are returned");
