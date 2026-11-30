@@ -29,9 +29,9 @@ int main() {
                     "Black leather wallet", "Library",
                     "2026-11-28", "found");
 
-   Item partialMatch(3, "Wallet", "Accessories", "Black",
-                  "Black leather wallet", "Different location",
-                  "Different date", "found");
+    Item partialMatch(3, "Wallet", "Accessories", "Black",
+                      "Black leather wallet", "Different location",
+                      "2026-11-26", "found");
 
     Item differentItem(4, "Bottle", "Bottle", "Blue",
                        "Plastic bottle", "Cafeteria",
@@ -41,6 +41,26 @@ int main() {
                       "Black leather wallet", "Library",
                       "2026-11-28", "lost");
 
+    Item caseVariant(6, "Wallet", "accessories", "black",
+                     "BLACK LEATHER WALLET", "library",
+                     "2026-11-28", "found");
+
+    Item descriptionA(7, "Laptop Bag", "Accessories", "Black",
+                      "Black leather laptop bag", "Library",
+                      "2026-11-28", "lost");
+
+    Item descriptionB(8, "Laptop Bag", "Accessories", "Black",
+                      "Black leather bag", "Library",
+                      "2026-11-28", "found");
+
+    Item oneDayLater(9, "Wallet", "Accessories", "Black",
+                     "Black leather wallet", "Library",
+                     "2026-11-29", "found");
+
+    Item invalidDate(10, "Wallet", "Accessories", "Black",
+                     "Black leather wallet", "Library",
+                     "invalid-date", "found");
+
     cout << "Matching Engine Tests" << endl;
     cout << "------------------------" << endl;
 
@@ -49,6 +69,9 @@ int main() {
 
     check(engine.calculateSimilarity(lostItem, differentItem) == 0,
           "Different attributes return 0");
+
+    check(engine.calculateSimilarity(lostItem, caseVariant) == 100,
+          "Text comparisons ignore capitalization");
 
     MatchResult exactResult = engine.calculateMatch(lostItem, exactMatch);
 
@@ -62,7 +85,23 @@ int main() {
           exactResult.getDateScore() == 100,
           "Individual attribute scores are correct");
 
+    MatchResult descriptionResult = engine.calculateMatch(descriptionA, descriptionB);
+
+    check(descriptionResult.getDescriptionScore() == 75,
+          "Description similarity uses shared words");
+
+    MatchResult dateResult = engine.calculateMatch(lostItem, oneDayLater);
+
+    check(dateResult.getDateScore() == 80,
+          "One-day date difference receives partial score");
+
+    MatchResult invalidDateResult = engine.calculateMatch(lostItem, invalidDate);
+
+    check(invalidDateResult.getDateScore() == 0,
+          "Invalid dates receive zero score");
+
     vector<Item> items = {
+        lostItem,
         exactMatch,
         partialMatch,
         differentItem,
@@ -70,18 +109,14 @@ int main() {
     };
 
     vector<MatchResult> results = engine.findMatches(lostItem, items);
-    for (const MatchResult& result : results) {
-    cout << "ID: " << result.getItem().getId()
-         << " | Type: " << result.getItem().getReportType()
-         << " | Score: " << result.getScore() << endl;
-}
 
     check(results.size() == 2,
           "Only qualifying opposite-type matches are returned");
 
-    check(results.size() > 0 &&
-          results[0].getItem().getId() == 2,
-          "Highest-scoring match appears first");
+    check(results.size() == 2 &&
+          results[0].getItem().getId() == 2 &&
+          results[1].getItem().getId() == 3,
+          "Matches are ranked by descending score");
 
     bool originalExcluded = true;
     bool sameTypeExcluded = true;
