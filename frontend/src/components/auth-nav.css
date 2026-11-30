@@ -1,0 +1,6 @@
+.nav-auth { display: flex; align-items: center; gap: 1rem; }
+.nav-auth a { text-decoration: none; font-weight: 600; color: inherit; }
+.nav-user { font-weight: 600; }
+.nav-signup { padding: .5rem 1.1rem; border-radius: 999px; background: #ffb81c; color: #0b1322 !important; }
+.nav-auth .logout-btn { border-color: #0b1322; color: #0b1322; }
+.nav-auth .logout-btn:hover:not(:disabled) { background: #0b1322; color: #a9c4f5; }
