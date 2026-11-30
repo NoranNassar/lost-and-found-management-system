@@ -1,0 +1,121 @@
+"""Auth tests. Run from the REPO ROOT:  pytest backend/tests/test_auth.py -q
+Uses in-memory SQLite and only creates the auth tables, so no Postgres is needed."""
+import os
+
+os.environ.setdefault("SECRET_KEY", "test-secret-key-that-is-at-least-32-chars-long")
+
+import pytest
+from fastapi import Depends, FastAPI
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import StaticPool
+
+from backend.core.deps import require_role
+from backend.core.security import hash_password, verify_password
+from backend.database import get_db
+from backend.models.user import RevokedToken, User
+from backend.routers.auth import router as auth_router
+
+USER = {"email": "sara@uni.edu", "full_name": "Sara Ali", "password": "Secret123"}
+
+
+@pytest.fixture()
+def client():
+    engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+    User.__table__.create(engine)
+    RevokedToken.__table__.create(engine)
+    Session = sessionmaker(bind=engine, autoflush=False)
+
+    def override_get_db():
+        db = Session()
+        try:
+            yield db
+        finally:
+            db.close()
+
+    api = FastAPI()
+    api.include_router(auth_router)
+
+    @api.get("/admin-only")
+    def admin_only(_=Depends(require_role("admin"))):
+        return {"ok": True}
+
+    api.dependency_overrides[get_db] = override_get_db
+    yield TestClient(api)
+    engine.dispose()
+
+
+def register(client, **overrides):
+    return client.post("/api/auth/register", json={**USER, **overrides})
+
+
+def login(client, email=USER["email"], password=USER["password"]):
+    return client.post("/api/auth/login", json={"email": email, "password": password})
+
+
+def auth_header(client):
+    return {"Authorization": f"Bearer {login(client).json()['access_token']}"}
+
+
+def test_register_success_hides_password(client):
+    r = register(client)
+    assert r.status_code == 201
+    body = r.json()
+    assert body["email"] == USER["email"] and body["role"] == "student"
+    assert "password" not in body and "hashed_password" not in body
+
+
+def test_password_hashing():
+    h = hash_password("Secret123")
+    assert h != "Secret123" and h.startswith("$2")
+    assert verify_password("Secret123", h)
+    assert not verify_password("Wrong123", h)
+    assert not verify_password("Secret123", None)
+
+
+def test_duplicate_email_rejected_case_insensitive(client):
+    register(client)
+    assert register(client, email="SARA@Uni.EDU").status_code == 409
+
+
+@pytest.mark.parametrize("password", ["short1A", "alllowercase1", "ALLUPPERCASE1", "NoDigitsHere", "A1a" + "x" * 80])
+def test_weak_passwords_rejected(client, password):
+    assert register(client, password=password).status_code == 422
+
+
+def test_invalid_email_rejected(client):
+    assert register(client, email="not-an-email").status_code == 422
+
+
+def test_login_success_and_me(client):
+    register(client)
+    r = login(client)
+    assert r.status_code == 200 and r.json()["token_type"] == "bearer"
+    me = client.get("/api/auth/me", headers=auth_header(client))
+    assert me.status_code == 200 and me.json()["email"] == USER["email"]
+
+
+def test_wrong_password_and_unknown_email_give_same_error(client):
+    register(client)
+    a = login(client, password="WrongPass1")
+    b = login(client, email="nobody@uni.edu")
+    assert a.status_code == b.status_code == 401
+    assert a.json() == b.json()
+
+
+def test_protected_endpoint_requires_valid_token(client):
+    assert client.get("/api/auth/me").status_code == 401
+    assert client.get("/api/auth/me", headers={"Authorization": "Bearer garbage"}).status_code == 401
+
+
+def test_logout_revokes_token(client):
+    register(client)
+    headers = auth_header(client)
+    assert client.post("/api/auth/logout", headers=headers).status_code == 204
+    assert client.get("/api/auth/me", headers=headers).status_code == 401
+
+
+def test_role_guard_blocks_students(client):
+    register(client)
+    assert client.get("/admin-only", headers=auth_header(client)).status_code == 403
