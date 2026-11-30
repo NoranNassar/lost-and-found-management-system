@@ -5,9 +5,9 @@ import Navbar from "./components/navbar";
 import Footer from "./components/footer";
 
 import Home from "./pages/home";
+import Browse from "./browse/Browse";
 import Dashboard from "./pages/dashboard";
 import Matches from "./pages/matches";
-import Browse from "./browse/Browse";
 
 import { AuthProvider } from "./context/AuthContext";
 import {
@@ -26,24 +26,19 @@ function App() {
           <Navbar />
 
           <Routes>
-            {/* Homepage */}
             <Route path="/" element={<Home />} />
 
-            {/* Browse Reports */}
             <Route path="/browse" element={<Browse />} />
 
-            {/* Authentication Pages */}
             <Route element={<GuestRoute />}>
               <Route path="/login" element={<LoginPage />} />
               <Route path="/register" element={<RegisterPage />} />
             </Route>
 
-            {/* Protected Dashboard */}
             <Route element={<ProtectedRoute />}>
               <Route path="/dashboard" element={<Dashboard />} />
             </Route>
 
-            {/* Suggested Matches */}
             <Route path="/matches" element={<Matches />} />
           </Routes>
 
