@@ -1,4 +1,3 @@
-
 import { NavLink, Link } from "react-router-dom";
 import "./navbar.css";
 import "./auth-nav.css";
@@ -15,10 +14,12 @@ function Navbar() {
 
       <div className="nav-links">
         <NavLink to="/" end>Home</NavLink>
+        <NavLink to="/browse">Browse Items</NavLink>
         <NavLink to="/dashboard">Dashboard</NavLink>
         <NavLink to="/matches">Suggested Matches</NavLink>
       </div>
-          <div className="nav-auth">
+
+      <div className="nav-auth">
         {user ? (
           <>
             <span className="nav-user">{user.full_name}</span>

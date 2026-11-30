@@ -1,9 +1,4 @@
 
-feature/dashboard
-node_modules/
-__pycache__/
-*.pyc
-.env
 # Virtual environment
 .venv/
 venv/
@@ -22,4 +17,6 @@ __pycache__/
 
 # Testing cache
 .pytest_cache/
- main
+
+node_modules/
+frontend/dist/
