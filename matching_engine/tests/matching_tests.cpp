@@ -34,8 +34,8 @@ int main() {
                       "2026-11-26", "found");
 
     Item differentItem(4, "Bottle", "Bottle", "Blue",
-                       "Plastic bottle", "Cafeteria",
-                       "2026-11-27", "found");
+                   "Plastic bottle", "Cafeteria",
+                   "2026-11-10", "found");
 
     Item sameTypeItem(5, "Wallet", "Accessories", "Black",
                       "Black leather wallet", "Library",
