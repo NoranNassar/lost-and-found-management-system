@@ -11,6 +11,15 @@ from backend.models.item import Item
 from backend.schemas.item import ItemResponse
 
 
+def escape_search_value(value: str) -> str:
+    return (
+        value
+        .replace("\\", "\\\\")
+        .replace("%", "\\%")
+        .replace("_", "\\_")
+    )
+
+
 router = APIRouter(
     prefix="/api/items",
     tags=["Items"]
@@ -86,13 +95,7 @@ def browse_items(
 
     # Keyword Search
     if keyword and keyword.strip():
-        escaped_keyword = (
-            keyword.strip()
-            .replace("\\", "\\\\")
-            .replace("%", "\\%")
-            .replace("_", "\\_")
-        )
-
+        escaped_keyword = escape_search_value(keyword.strip())
         search = f"%{escaped_keyword}%"
 
         statement = statement.where(
@@ -110,20 +113,35 @@ def browse_items(
 
     # Filter by Category
     if category and category.strip():
+        escaped_category = escape_search_value(category.strip())
+
         statement = statement.where(
-            Item.category.ilike(f"%{category.strip()}%")
+            Item.category.ilike(
+                f"%{escaped_category}%",
+                escape="\\"
+            )
         )
 
     # Filter by Location
     if location and location.strip():
+        escaped_location = escape_search_value(location.strip())
+
         statement = statement.where(
-            Item.location.ilike(f"%{location.strip()}%")
+            Item.location.ilike(
+                f"%{escaped_location}%",
+                escape="\\"
+            )
         )
 
     # Filter by Color
     if color and color.strip():
+        escaped_color = escape_search_value(color.strip())
+
         statement = statement.where(
-            Item.color.ilike(f"%{color.strip()}%")
+            Item.color.ilike(
+                f"%{escaped_color}%",
+                escape="\\"
+            )
         )
 
     # Filter by Date Range
