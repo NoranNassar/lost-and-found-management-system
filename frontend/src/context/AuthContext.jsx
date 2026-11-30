@@ -4,6 +4,14 @@ import { fetchMe, loginUser, logoutUser, registerUser } from "../api/authApi";
 const TOKEN_KEY = "lf_token";
 const AuthContext = createContext(null);
 
+// Read the expiry time (ms) from the JWT so the UI logs out exactly when the token dies.
+function tokenExpiry(token) {
+  try {
+    const payload = JSON.parse(atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
+    return payload.exp * 1000;
+  } catch { return null; }
+}
+
 const readToken = () => {
   try { return localStorage.getItem(TOKEN_KEY); } catch { return null; }
 };
@@ -32,6 +40,17 @@ export function AuthProvider({ children }) {
       .finally(() => !cancelled && setLoading(false));
     return () => { cancelled = true; };
   }, [token, user, clearSession]);
+
+  // Auto-logout when the token expires (tokens last 3 hours at most).
+  useEffect(() => {
+    if (!token) return;
+    const exp = tokenExpiry(token);
+    if (!exp) return;
+    const ms = exp - Date.now();
+    if (ms <= 0) { clearSession(); return; }
+    const id = setTimeout(clearSession, ms);
+    return () => clearTimeout(id);
+  }, [token, clearSession]);
 
   const login = useCallback(async (email, password) => {
     const { access_token } = await loginUser({ email, password });
