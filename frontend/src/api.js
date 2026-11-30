@@ -24,3 +24,14 @@ export async function getItems(filters = {}) {
 
   return await response.json();
 }
+export async function getStatistics() {
+  const response = await fetch(
+    `${API_BASE_URL}/api/items/statistics`
+  );
+
+  if (!response.ok) {
+    throw new Error("Failed to load statistics");
+  }
+
+  return await response.json();
+}
