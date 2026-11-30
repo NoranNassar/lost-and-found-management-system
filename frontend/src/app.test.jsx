@@ -31,16 +31,19 @@ describe("Frontend Navigation Tests", () => {
     expect(screen.getAllByRole("link", { name: /suggested matches/i }).length).toBeGreaterThan(0);
   });
 
-  it("opens the dashboard when clicking Dashboard", () => {
-    render(<App />);
+ it("redirects unauthenticated users to login when clicking Dashboard", async () => {
+  render(<App />);
 
-    const dashboardLinks = screen.getAllByRole("link", { name: /dashboard/i });
-    fireEvent.click(dashboardLinks[0]);
-
-    expect(
-      screen.getByRole("heading", { name: /student dashboard/i })
-    ).toBeInTheDocument();
+  const dashboardLinks = screen.getAllByRole("link", {
+    name: /dashboard/i,
   });
+
+  fireEvent.click(dashboardLinks[0]);
+
+  expect(
+    await screen.findByRole("heading", { name: /welcome back/i })
+  ).toBeInTheDocument();
+});
 
   it("opens Suggested Matches when clicking its link", () => {
     render(<App />);
