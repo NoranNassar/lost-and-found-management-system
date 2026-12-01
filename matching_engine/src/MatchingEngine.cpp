@@ -37,8 +37,17 @@ set<string> getWords(const string& text) {
     stringstream ss(normalizeText(text));
     string word;
 
+    // Words that say nothing about the item itself. "lost" and "found" are
+    // here because a lost report and a found report always differ on them.
+    static const set<string> fillerWords = {
+        "a", "an", "the", "my", "i", "it", "is", "was", "and", "or", "of",
+        "in", "on", "at", "to", "near", "with", "after", "beside", "lost", "found"
+    };
+
     while (ss >> word) {
-        words.insert(word);
+        if (fillerWords.find(word) == fillerWords.end()) {
+            words.insert(word);
+        }
     }
 
     return words;
