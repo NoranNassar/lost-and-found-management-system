@@ -24,3 +24,15 @@ export async function getItems(filters = {}) {
 
   return await response.json();
 }
+
+export async function getMatches(itemId) {
+  const response = await fetch(
+    `${API_BASE_URL}/api/items/${itemId}/matches`
+  );
+
+  if (!response.ok) {
+    throw new Error("Failed to load potential matches");
+  }
+
+  return await response.json();
+}
