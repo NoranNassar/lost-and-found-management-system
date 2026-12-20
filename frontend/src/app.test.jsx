@@ -7,10 +7,16 @@ import App from "./app";
 
 vi.mock("./api", () => ({
   getItems: vi.fn().mockResolvedValue([]),
+
   getStatistics: vi.fn().mockResolvedValue({
     total_lost: 12,
     total_found: 8,
     total_resolved: 3,
+  }),
+
+  getMatchesForItems: vi.fn().mockResolvedValue({
+    matches: [],
+    failedItemIds: [],
   }),
 }));
 

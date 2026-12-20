@@ -1,97 +1,97 @@
 
 import { useEffect, useState } from "react";
+import {
+  getItems,
+  getMatchesForItems,
+} from "../api";
 import "./dashboard.css";
 
-const API_URL = "http://127.0.0.1:8000/api/items/";
+function formatDate(value) {
+  if (!value) return "N/A";
 
-function calculateScore(lost, found) {
-  let score = 0;
-
-  if (lost.category?.toLowerCase() === found.category?.toLowerCase()) {
-    score += 35;
-  }
-
-  if (lost.color?.toLowerCase() === found.color?.toLowerCase()) {
-    score += 25;
-  }
-
-  if (lost.location?.toLowerCase() === found.location?.toLowerCase()) {
-    score += 20;
-  }
-
-  const words1 = new Set(
-    (lost.description || "").toLowerCase().split(/\W+/).filter(w => w.length > 2)
+  return new Date(`${value}T00:00:00`).toLocaleDateString(
+    "en-US",
+    {
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+    }
   );
-
-  const words2 = new Set(
-    (found.description || "").toLowerCase().split(/\W+/).filter(w => w.length > 2)
-  );
-
-  const common = [...words1].filter(w => words2.has(w)).length;
-  const total = new Set([...words1, ...words2]).size;
-
-  if (total > 0) score += Math.round((common / total) * 10);
-
-  if (lost.event_date && found.event_date) {
-    const days = Math.abs(
-      new Date(lost.event_date) - new Date(found.event_date)
-    ) / 86400000;
-
-    if (days <= 1) score += 10;
-    else if (days <= 3) score += 7;
-    else if (days <= 7) score += 4;
-  }
-
-  return Math.min(score, 100);
-}
-
-function generateMatches(items) {
-  const lost = items.filter(
-    item => item.report_type === "lost" && item.status === "active"
-  );
-
-  const found = items.filter(
-    item => item.report_type === "found" && item.status === "active"
-  );
-
-  const results = [];
-
-  lost.forEach(l => {
-    found.forEach(f => {
-      const score = calculateScore(l, f);
-
-      if (score >= 40) {
-        results.push({ lost: l, found: f, score });
-      }
-    });
-  });
-
-  return results.sort((a, b) => b.score - a.score);
 }
 
 function Dashboard() {
   const [items, setItems] = useState([]);
+  const [matches, setMatches] = useState([]);
+
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [matchingError, setMatchingError] = useState("");
 
   useEffect(() => {
-    fetch(API_URL)
-      .then(response => {
-        if (!response.ok) throw new Error("Failed to load reports");
-        return response.json();
-      })
-      .then(data => setItems(Array.isArray(data) ? data : []))
-      .catch(err => setError(err.message))
-      .finally(() => setLoading(false));
+    let cancelled = false;
+
+    async function loadDashboard() {
+      try {
+        setLoading(true);
+        setError("");
+        setMatchingError("");
+
+        const data = await getItems({
+          sort: "newest",
+          limit: 100,
+        });
+
+        if (cancelled) return;
+
+        const activeItems = Array.isArray(data)
+          ? data.filter((item) => item.status === "active")
+          : [];
+
+        setItems(activeItems);
+
+        // Fetch matching results from Member 4's backend.
+        const result = await getMatchesForItems(activeItems);
+
+        if (cancelled) return;
+
+        setMatches(result.matches);
+
+        if (result.failedItemIds.length > 0) {
+          setMatchingError(
+            "Some matching results could not be loaded from the backend."
+          );
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setError(err.message || "Failed to load dashboard.");
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
+    }
+
+    loadDashboard();
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
-  const activeItems = items.filter(item => item.status === "active");
-  const lostItems = activeItems.filter(item => item.report_type === "lost");
-  const foundItems = activeItems.filter(item => item.report_type === "found");
-  const matches = generateMatches(activeItems);
+  const lostItems = items.filter(
+    (item) => item.report_type === "lost"
+  );
 
-  const recentReports = [...activeItems]
-    .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
+  const foundItems = items.filter(
+    (item) => item.report_type === "found"
+  );
+
+  const recentReports = [...items]
+    .sort(
+      (a, b) =>
+        new Date(b.created_at) - new Date(a.created_at)
+    )
     .slice(0, 4);
 
   return (
@@ -103,7 +103,10 @@ function Dashboard() {
       </div>
 
       {loading && <p>Loading dashboard...</p>}
-      {error && <p className="error-message">{error}</p>}
+
+      {error && (
+        <p className="error-message">{error}</p>
+      )}
 
       {!loading && !error && (
         <>
@@ -131,15 +134,21 @@ function Dashboard() {
               {recentReports.length === 0 ? (
                 <p>No reports available.</p>
               ) : (
-                recentReports.map(report => (
-                  <div className="report-card" key={report.id}>
-                    <span className={`report-type ${report.report_type}`}>
+                recentReports.map((report) => (
+                  <div
+                    className="report-card"
+                    key={report.id}
+                  >
+                    <span
+                      className={`report-type ${report.report_type}`}
+                    >
                       {report.report_type}
                     </span>
+
                     <h3>{report.title}</h3>
                     <p>Category: {report.category}</p>
                     <p>Location: {report.location}</p>
-                    <p>Date: {report.event_date}</p>
+                    <p>Date: {formatDate(report.event_date)}</p>
                   </div>
                 ))
               )}
@@ -149,29 +158,41 @@ function Dashboard() {
           <section className="dashboard-matches">
             <h2>Suggested Matches</h2>
 
+            {matchingError && (
+              <p className="error-message">{matchingError}</p>
+            )}
+
             <div className="matches-container">
               {matches.length === 0 ? (
                 <p>No suggested matches available.</p>
               ) : (
-                matches.slice(0, 4).map(match => (
+                matches.slice(0, 4).map((match) => (
                   <div
                     className="match-card"
                     key={`${match.lost.id}-${match.found.id}`}
                   >
                     <div className="match-info">
-                      <h3>{match.lost.title} ↔ {match.found.title}</h3>
-                      <p>{match.lost.category} • {match.lost.location}</p>
-                      <span className={`match-label ${
-                        match.score >= 70 ? "high" : "possible"
-                      }`}>
-                        {match.score >= 70
-                          ? "High Potential Match"
-                          : "Possible Match"}
+                      <h3>
+                        {match.lost.title} ↔ {match.found.title}
+                      </h3>
+
+                      <p>
+                        {match.lost.category} • {match.lost.location}
+                      </p>
+
+                      <span
+                        className={`match-label ${
+                          match.label === "High Potential Match"
+                            ? "high"
+                            : "possible"
+                        }`}
+                      >
+                        {match.label}
                       </span>
                     </div>
 
                     <div className="match-score">
-                      <strong>{match.score}%</strong>
+                      <strong>{match.score.toFixed(2)}%</strong>
                       <p>Match Score</p>
                     </div>
                   </div>

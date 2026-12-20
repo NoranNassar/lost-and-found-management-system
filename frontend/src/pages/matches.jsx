@@ -1,124 +1,73 @@
 
 import { useEffect, useState } from "react";
-import { getItems } from "../api";
+import {
+  getItems,
+  getMatchesForItems,
+} from "../api";
 import "./matches.css";
 
-function normalize(value) {
-  return String(value || "").trim().toLowerCase();
-}
-
-function calculateScore(lost, found) {
-  let score = 0;
-
-  if (
-    normalize(lost.category) &&
-    normalize(lost.category) === normalize(found.category)
-  ) {
-    score += 35;
-  }
-
-  if (
-    normalize(lost.color) &&
-    normalize(lost.color) === normalize(found.color)
-  ) {
-    score += 25;
-  }
-
-  if (
-    normalize(lost.location) &&
-    normalize(lost.location) === normalize(found.location)
-  ) {
-    score += 20;
-  }
-
-  const words1 = new Set(
-    normalize(lost.description)
-      .split(/\W+/)
-      .filter((word) => word.length > 2)
-  );
-
-  const words2 = new Set(
-    normalize(found.description)
-      .split(/\W+/)
-      .filter((word) => word.length > 2)
-  );
-
-  const common = [...words1].filter((word) => words2.has(word)).length;
-  const total = new Set([...words1, ...words2]).size;
-
-  if (total > 0) {
-    score += Math.round((common / total) * 10);
-  }
-
-  if (lost.event_date && found.event_date) {
-    const days =
-      Math.abs(
-        new Date(lost.event_date) - new Date(found.event_date)
-      ) / 86400000;
-
-    if (days <= 1) score += 10;
-    else if (days <= 3) score += 7;
-    else if (days <= 7) score += 4;
-  }
-
-  return Math.min(score, 100);
-}
-
-function generateMatches(items) {
-  const lostItems = items.filter(
-    (item) => item.report_type === "lost" && item.status === "active"
-  );
-
-  const foundItems = items.filter(
-    (item) => item.report_type === "found" && item.status === "active"
-  );
-
-  const results = [];
-
-  lostItems.forEach((lost) => {
-    foundItems.forEach((found) => {
-      const score = calculateScore(lost, found);
-
-      if (score >= 40) {
-        results.push({ lost, found, score });
-      }
-    });
-  });
-
-  return results.sort((a, b) => b.score - a.score);
-}
-
 function Matches() {
-  const [items, setItems] = useState([]);
+  const [matches, setMatches] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [matchingError, setMatchingError] = useState("");
 
   useEffect(() => {
-    async function loadItems() {
+    let cancelled = false;
+
+    async function loadMatches() {
       try {
-        const data = await getItems({
+        setLoading(true);
+        setError("");
+        setMatchingError("");
+
+        const items = await getItems({
           sort: "newest",
           limit: 100,
         });
 
-        setItems(Array.isArray(data) ? data : []);
+        const activeItems = Array.isArray(items)
+          ? items.filter((item) => item.status === "active")
+          : [];
+
+        const result = await getMatchesForItems(activeItems);
+
+        if (cancelled) return;
+
+        setMatches(result.matches);
+
+        if (result.failedItemIds.length > 0) {
+          setMatchingError(
+            "Some matching results could not be loaded from the backend."
+          );
+        }
       } catch (err) {
-        setError("Could not load suggested matches.");
+        if (!cancelled) {
+          setError(
+            err.message || "Could not load suggested matches."
+          );
+        }
       } finally {
-        setLoading(false);
+        if (!cancelled) {
+          setLoading(false);
+        }
       }
     }
 
-    loadItems();
-  }, []);
+    loadMatches();
 
-  const matches = generateMatches(items);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   return (
     <div className="matches-page">
       <div className="matches-header">
         <span>FINDIT MATCHING SYSTEM</span>
+
         <h1>Suggested Matches</h1>
+
         <p>
           We found some items that may match your lost or found belongings.
         </p>
@@ -127,7 +76,13 @@ function Matches() {
       <div className="matches-container">
         {loading && <p>Loading suggested matches...</p>}
 
-        {error && <p className="error-message">{error}</p>}
+        {error && (
+          <p className="error-message">{error}</p>
+        )}
+
+        {!loading && !error && matchingError && (
+          <p className="error-message">{matchingError}</p>
+        )}
 
         {!loading && !error && matches.length === 0 && (
           <p>No suggested matches found yet.</p>
@@ -145,12 +100,12 @@ function Matches() {
 
                 <span
                   className={`match-status ${
-                    match.score >= 70 ? "high" : "possible"
+                    match.label === "High Potential Match"
+                      ? "high"
+                      : "possible"
                   }`}
                 >
-                  {match.score >= 70
-                    ? "High Potential Match"
-                    : "Possible Match"}
+                  {match.label}
                 </span>
               </div>
 
@@ -179,13 +134,18 @@ function Matches() {
               <div className="match-score">
                 <div className="score-info">
                   <span>Match Score</span>
-                  <strong>{match.score}%</strong>
+                  <strong>{match.score.toFixed(2)}%</strong>
                 </div>
 
                 <div className="score-bar">
                   <div
                     className="score-fill"
-                    style={{ width: `${match.score}%` }}
+                    style={{
+                      width: `${Math.min(
+                        100,
+                        Math.max(0, match.score)
+                      )}%`,
+                    }}
                   />
                 </div>
               </div>
