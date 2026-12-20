@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import "./home.css";
-import { getItems } from "../api";
+import { getItems, getStatistics } from "../api";
 
 const categories = [
   { name: "Electronics", icon: "📱" },
@@ -17,7 +17,8 @@ const categories = [
 
 function getItemIcon(category) {
   const found = categories.find(
-    (item) => item.name.toLowerCase() === (category || "").toLowerCase()
+    (item) =>
+      item.name.toLowerCase() === (category || "").toLowerCase()
   );
 
   return found ? found.icon : "📦";
@@ -28,15 +29,29 @@ function Home() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [keyword, setKeyword] = useState("");
+  const [showAll, setShowAll] = useState(false);
+  const [selectedItem, setSelectedItem] = useState(null);
+  const [currentFilters, setCurrentFilters] = useState({});
 
-  async function loadItems(filters = {}) {
+  const [statistics, setStatistics] = useState({
+    total_lost: 0,
+    total_found: 0,
+    total_resolved: 0,
+  });
+
+  async function loadItems(filters = {}, limit = 5, updateFilters = true) {
     try {
       setLoading(true);
       setError("");
 
+      if (updateFilters) {
+        setCurrentFilters(filters);
+        setShowAll(false);
+      }
+
       const data = await getItems({
         sort: "newest",
-        limit: 5,
+        limit,
         ...filters,
       });
 
@@ -48,8 +63,23 @@ function Home() {
     }
   }
 
+  async function loadStatistics() {
+    try {
+      const data = await getStatistics();
+
+      setStatistics({
+        total_lost: data.total_lost ?? 0,
+        total_found: data.total_found ?? 0,
+        total_resolved: data.total_resolved ?? 0,
+      });
+    } catch (err) {
+      console.error("Could not load statistics:", err);
+    }
+  }
+
   useEffect(() => {
     loadItems();
+    loadStatistics();
   }, []);
 
   function handleSearch(event) {
@@ -61,16 +91,26 @@ function Home() {
   }
 
   function handleCategory(category) {
+    setKeyword("");
     loadItems({ category });
+  }
+
+  async function handleSeeAll() {
+    const nextShowAll = !showAll;
+
+    setShowAll(nextShowAll);
+
+    await loadItems(
+      currentFilters,
+      nextShowAll ? 100 : 5,
+      false
+    );
   }
 
   return (
     <div className="home">
-
-      {/* Hero Section */}
       <section className="hero">
         <div className="hero-content">
-
           <h1>
             Lost something?
             <br />
@@ -83,7 +123,6 @@ function Home() {
             looking for the same thing.
           </p>
 
-          {/* Search */}
           <form className="search-bar" onSubmit={handleSearch}>
             <input
               type="text"
@@ -95,7 +134,6 @@ function Home() {
             <button type="submit">Search</button>
           </form>
 
-          {/* Categories */}
           <div className="category-container">
             {categories.map((category) => (
               <button
@@ -109,7 +147,6 @@ function Home() {
             ))}
           </div>
 
-          {/* Hero Buttons */}
           <div className="hero-buttons">
             <Link to="/dashboard" className="primary-button">
               Report Lost Item
@@ -119,36 +156,37 @@ function Home() {
               Browse Items
             </a>
           </div>
-
         </div>
       </section>
 
-      {/* Statistics */}
       <section className="statistics">
         <div className="stat-card">
-          <h2>133</h2>
+          <h2>{statistics.total_lost}</h2>
           <p>Items reported lost</p>
         </div>
 
         <div className="stat-card">
-          <h2>146</h2>
+          <h2>{statistics.total_found}</h2>
           <p>Items found</p>
         </div>
 
         <div className="stat-card">
-          <h2>96</h2>
+          <h2>{statistics.total_resolved}</h2>
           <p>Returned to owners</p>
         </div>
       </section>
 
-      {/* Recent Reports */}
       <section className="recent-items" id="recent-items">
-
         <div className="recent-heading">
           <h2>Recently reported</h2>
-          <a href="#recent-items" className="see-all-button">
-            See all
-          </a>
+
+          <button
+            type="button"
+            className="see-all-button"
+            onClick={handleSeeAll}
+          >
+            {showAll ? "Show recent" : "See all"}
+          </button>
         </div>
 
         {loading && <p>Loading reports...</p>}
@@ -161,19 +199,17 @@ function Home() {
 
         {!loading && !error && items.length > 0 && (
           <div className="items-container">
-
             {items.map((item) => (
               <div className="item-card" key={item.id}>
-
                 <div className="item-image">
                   <span>{getItemIcon(item.category)}</span>
 
                   <span
-                    className={`item-type ${
-                      (item.report_type || "").toLowerCase()
-                    }`}
+                    className={`item-type ${(
+                      item.report_type || ""
+                    ).toLowerCase()}`}
                   >
-                    {item.report_type}
+                    {item.report_type?.toUpperCase()}
                   </span>
                 </div>
 
@@ -186,24 +222,81 @@ function Home() {
 
                   <p>
                     {getItemIcon(item.category)} {item.category}
-                    {"  "} • 📍 {item.location}
+                    {" "} • 📍 {item.location}
                   </p>
 
                   <p>▣ {item.event_date}</p>
 
-                  <button type="button" className="details-button">
+                  <button
+                    type="button"
+                    className="details-button"
+                    onClick={() => setSelectedItem(item)}
+                  >
                     View details
                   </button>
                 </div>
-
               </div>
             ))}
-
           </div>
         )}
-
       </section>
 
+      {selectedItem && (
+        <div
+          className="item-modal-overlay"
+          onClick={() => setSelectedItem(null)}
+        >
+          <div
+            className="item-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="item-modal-title"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <h2 id="item-modal-title">
+              {selectedItem.title}
+            </h2>
+
+            <p>
+              <strong>Report Type:</strong>{" "}
+              {selectedItem.report_type}
+            </p>
+
+            <p>
+              <strong>Category:</strong>{" "}
+              {selectedItem.category}
+            </p>
+
+            <p>
+              <strong>Color:</strong>{" "}
+              {selectedItem.color || "Not specified"}
+            </p>
+
+            <p>
+              <strong>Location:</strong>{" "}
+              {selectedItem.location}
+            </p>
+
+            <p>
+              <strong>Date:</strong>{" "}
+              {selectedItem.event_date}
+            </p>
+
+            <p>
+              <strong>Description:</strong>{" "}
+              {selectedItem.description || "No description available."}
+            </p>
+
+            <button
+              type="button"
+              className="item-modal-close"
+              onClick={() => setSelectedItem(null)}
+            >
+              Close
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
