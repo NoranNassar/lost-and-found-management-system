@@ -183,3 +183,143 @@ def test_lost_insert_race_does_not_return_500(client, monkeypatch):
     monkeypatch.setattr(SASession, "flush", flaky_flush)
     assert login(client, password="WrongPass1").status_code == 401
     assert calls["n"] == 2  # it retried instead of failing
+
+def _memory_db():
+    engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+    User.__table__.create(engine)
+    return sessionmaker(bind=engine)()
+
+
+def test_create_admin_creates_new_admin():
+    from backend.scripts.create_admin import create_or_promote_admin
+
+    db = _memory_db()
+    assert create_or_promote_admin(db, "Boss@Uni.edu", "Boss Admin", "Secret123") == "created"
+    user = db.query(User).one()
+    assert user.email == "boss@uni.edu" and user.role == "admin"
+    assert verify_password("Secret123", user.hashed_password)
+
+
+def test_create_admin_promotes_existing_user_and_keeps_password():
+    from backend.scripts.create_admin import create_or_promote_admin
+
+    db = _memory_db()
+    db.add(User(email="sara@uni.edu", full_name="Sara Ali", hashed_password=hash_password("Secret123")))
+    db.commit()
+    assert create_or_promote_admin(db, "sara@uni.edu", "Sara Ali", "Another123") == "promoted"
+    user = db.query(User).one()
+    assert user.role == "admin" and verify_password("Secret123", user.hashed_password)
+
+
+def test_create_admin_rejects_weak_password():
+    from pydantic import ValidationError
+    from backend.scripts.create_admin import create_or_promote_admin
+
+    with pytest.raises(ValidationError):
+        create_or_promote_admin(_memory_db(), "x@uni.edu", "X Admin", "weak")
+
+# ---------- Phase 2: edge-case tests ----------
+import base64
+import json
+from datetime import datetime, timezone
+
+
+def _db(client):
+    """A database session on the same in-memory database the test app uses."""
+    return next(client.app.dependency_overrides[get_db]())
+
+
+def _bearer(token):
+    return {"Authorization": f"Bearer {token}"}
+
+
+def _token(claims, key=SECRET_KEY):
+    return pyjwt.encode(claims, key, algorithm=JWT_ALGORITHM)
+
+
+def test_expired_token_rejected(client):
+    register(client)
+    now = datetime.now(timezone.utc)
+    token = _token({"sub": "1", "jti": "expiredtoken", "iat": now - timedelta(hours=4), "exp": now - timedelta(hours=1)})
+    assert client.get("/api/auth/me", headers=_bearer(token)).status_code == 401
+
+
+def test_token_signed_with_wrong_key_rejected(client):
+    register(client)
+    now = datetime.now(timezone.utc)
+    claims = {"sub": "1", "jti": "wrongkeytoken", "iat": now, "exp": now + timedelta(hours=1)}
+    token = _token(claims, key="a-different-secret-key-that-is-32-chars-long!!")
+    assert client.get("/api/auth/me", headers=_bearer(token)).status_code == 401
+
+
+def test_forged_payload_rejected(client):
+    register(client)
+    token = login(client).json()["access_token"]
+    header, payload, signature = token.split(".")
+    claims = json.loads(base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4)))
+    claims["sub"] = "999"  # pretend to be another user, keep the old signature
+    forged = base64.urlsafe_b64encode(json.dumps(claims).encode()).rstrip(b"=").decode()
+    assert client.get("/api/auth/me", headers=_bearer(f"{header}.{forged}.{signature}")).status_code == 401
+
+
+def test_token_without_jti_rejected(client):
+    register(client)
+    now = datetime.now(timezone.utc)
+    token = _token({"sub": "1", "iat": now, "exp": now + timedelta(hours=1)})
+    assert client.get("/api/auth/me", headers=_bearer(token)).status_code == 401
+
+
+def test_inactive_user_loses_access(client):
+    register(client)
+    headers = auth_header(client)
+    db = _db(client)
+    user = db.query(User).one()
+    user.is_active = False
+    db.commit()
+    assert client.get("/api/auth/me", headers=headers).status_code == 401
+    assert login(client).status_code == 401
+
+
+def test_admin_route_requires_admin_role(client):
+    register(client)
+    assert client.get("/admin-only").status_code == 401
+    db = _db(client)
+    user = db.query(User).one()
+    user.role = "admin"
+    db.commit()
+    assert client.get("/admin-only", headers=auth_header(client)).status_code == 200
+
+
+def test_token_of_deleted_user_rejected(client):
+    register(client)
+    headers = auth_header(client)
+    db = _db(client)
+    db.delete(db.query(User).one())
+    db.commit()
+    assert client.get("/api/auth/me", headers=headers).status_code == 401
+
+
+def test_login_email_is_case_insensitive(client):
+    register(client)
+    assert login(client, email="SARA@UNI.EDU").status_code == 200
+
+
+def test_multibyte_password_over_72_bytes_rejected(client):
+    assert register(client, password="Aa1" + "é" * 40).status_code == 422
+
+
+def test_full_name_whitespace_is_cleaned(client):
+    r = register(client, full_name="  Sara    Ali  ")
+    assert r.status_code == 201 and r.json()["full_name"] == "Sara Ali"
+
+
+def test_register_missing_fields_rejected(client):
+    assert client.post("/api/auth/register", json={"email": USER["email"]}).status_code == 422
+
+
+def test_lockout_does_not_affect_other_emails(client):
+    register(client)
+    for _ in range(5):
+        login(client, email="ghost@uni.edu", password="x")
+    assert login(client, email="ghost@uni.edu", password="x").status_code == 429
+    assert login(client).status_code == 200
