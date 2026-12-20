@@ -1,4 +1,4 @@
-
+from backend.routers.reports import router as reports_router
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -46,3 +46,4 @@ def health_check():
 # Register Routers
 app.include_router(items_router)
 app.include_router(auth_router)
+app.include_router(reports_router)
