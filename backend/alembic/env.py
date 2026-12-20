@@ -6,7 +6,7 @@ from alembic import context
 from backend.database import Base, engine
 
 # Import database models so Alembic detects their tables
-from backend.models.user import User, RevokedToken
+from backend.models.user import User, RevokedToken, LoginAttempt
 from backend.models.item import Item
 
 
