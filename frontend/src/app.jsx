@@ -10,7 +10,10 @@ import Dashboard from "./pages/dashboard";
 import Matches from "./pages/matches";
 
 import { AuthProvider } from "./context/AuthContext";
-import { ProtectedRoute, GuestRoute } from "./components/ProtectedRoute";
+import {
+  ProtectedRoute,
+  GuestRoute,
+} from "./components/ProtectedRoute";
 
 import LoginPage from "./pages/LoginPage";
 import RegisterPage from "./pages/RegisterPage";

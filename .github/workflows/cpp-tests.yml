@@ -1,0 +1,31 @@
+
+name: C++ Matching Engine Tests
+
+on:
+  push:
+    branches:
+      - main
+      - master
+      - feature/matching
+
+  pull_request:
+    branches:
+      - main
+      - master
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up CMake
+        run: cmake -S matching_engine -B matching_engine/build
+
+      - name: Build matching engine and tests
+        run: cmake --build matching_engine/build
+
+      - name: Run matching tests
+        run: ./matching_engine/build/matching_tests
