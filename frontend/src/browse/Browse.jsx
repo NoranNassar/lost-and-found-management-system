@@ -1,9 +1,12 @@
 
 import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { getItems } from "../api";
 import "./Browse.css";
 
 function Browse() {
+  const navigate = useNavigate();
+
   const [items, setItems] = useState([]);
   const [filters, setFilters] = useState({
     keyword: "",
@@ -302,6 +305,16 @@ function Browse() {
             <p>Location: {selectedItem.location}</p>
             <p>Date: {formatDate(selectedItem.event_date)}</p>
             <p>Status: {selectedItem.status}</p>
+
+            <button
+              type="button"
+              className="details-btn"
+              onClick={() =>
+                navigate(`/matches?itemId=${selectedItem.id}`)
+              }
+            >
+              Find Potential Matches
+            </button>
           </div>
         </div>
       )}
