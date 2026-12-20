@@ -7,7 +7,10 @@ MATCHING_BUILD = PROJECT_ROOT / "matching_engine" / "build"
 
 sys.path.insert(0, str(MATCHING_BUILD))
 
-import matching_module
+
+def get_matching_module():
+    import matching_module
+    return matching_module
 
 
 def get_value(item, field):
@@ -17,6 +20,8 @@ def get_value(item, field):
 
 
 def convert_to_cpp_item(item):
+    matching_module = get_matching_module()
+
     return matching_module.Item(
         int(get_value(item, "id")),
         str(get_value(item, "title")),
@@ -30,6 +35,8 @@ def convert_to_cpp_item(item):
 
 
 def find_matches(target_item, candidate_items):
+    matching_module = get_matching_module()
+
     cpp_target = convert_to_cpp_item(target_item)
 
     cpp_candidates = [
