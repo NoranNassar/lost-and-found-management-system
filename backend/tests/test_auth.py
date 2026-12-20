@@ -183,3 +183,37 @@ def test_lost_insert_race_does_not_return_500(client, monkeypatch):
     monkeypatch.setattr(SASession, "flush", flaky_flush)
     assert login(client, password="WrongPass1").status_code == 401
     assert calls["n"] == 2  # it retried instead of failing
+
+def _memory_db():
+    engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+    User.__table__.create(engine)
+    return sessionmaker(bind=engine)()
+
+
+def test_create_admin_creates_new_admin():
+    from backend.scripts.create_admin import create_or_promote_admin
+
+    db = _memory_db()
+    assert create_or_promote_admin(db, "Boss@Uni.edu", "Boss Admin", "Secret123") == "created"
+    user = db.query(User).one()
+    assert user.email == "boss@uni.edu" and user.role == "admin"
+    assert verify_password("Secret123", user.hashed_password)
+
+
+def test_create_admin_promotes_existing_user_and_keeps_password():
+    from backend.scripts.create_admin import create_or_promote_admin
+
+    db = _memory_db()
+    db.add(User(email="sara@uni.edu", full_name="Sara Ali", hashed_password=hash_password("Secret123")))
+    db.commit()
+    assert create_or_promote_admin(db, "sara@uni.edu", "Sara Ali", "Another123") == "promoted"
+    user = db.query(User).one()
+    assert user.role == "admin" and verify_password("Secret123", user.hashed_password)
+
+
+def test_create_admin_rejects_weak_password():
+    from pydantic import ValidationError
+    from backend.scripts.create_admin import create_or_promote_admin
+
+    with pytest.raises(ValidationError):
+        create_or_promote_admin(_memory_db(), "x@uni.edu", "X Admin", "weak")
