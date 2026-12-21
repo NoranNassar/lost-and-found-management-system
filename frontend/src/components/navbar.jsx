@@ -17,6 +17,7 @@ function Navbar() {
         <NavLink to="/browse">Browse Items</NavLink>
         <NavLink to="/dashboard">Dashboard</NavLink>
         <NavLink to="/matches">Suggested Matches</NavLink>
+                {user && <NavLink to="/report">Report an Item</NavLink>}
       </div>
 
       <div className="nav-auth">
