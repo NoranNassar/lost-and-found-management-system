@@ -5,6 +5,7 @@ from typing import Literal
 from fastapi import APIRouter, Depends, Query, HTTPException
 from sqlalchemy.orm import Session
 from sqlalchemy import select, desc, asc, or_
+from backend.services.matching_service import find_matches
 
 from backend.database import get_db
 from backend.models.item import Item
@@ -176,3 +177,35 @@ def browse_items(
     items = db.scalars(statement).all()
 
     return items
+@router.get("/{item_id}/matches")
+def get_item_matches(
+    item_id: int,
+    db: Session = Depends(get_db)
+):
+    original_item = db.scalar(
+        select(Item).where(
+            Item.id == item_id,
+            Item.status == "active"
+        )
+    )
+
+    if not original_item:
+        raise HTTPException(
+            status_code=404,
+            detail="Active item not found"
+        )
+
+    candidate_items = db.scalars(
+        select(Item).where(
+            Item.status == "active",
+            Item.report_type != original_item.report_type,
+            Item.id != original_item.id
+        )
+    ).all()
+
+    matches = find_matches(original_item, candidate_items)
+
+    return {
+        "item_id": original_item.id,
+        "matches": matches
+    }
