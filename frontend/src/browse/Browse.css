@@ -315,3 +315,18 @@
     flex: 1;
   }
 }
+
+/* Pagination */
+
+.browse-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  margin-top: 30px;
+}
+
+.browse-pagination button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
