@@ -31,7 +31,7 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install fastapi sqlalchemy "psycopg[binary]" python-dotenv "pydantic[email]" bcrypt PyJWT pytest httpx
+          pip install fastapi sqlalchemy "psycopg[binary]" python-dotenv "pydantic[email]" bcrypt PyJWT pytest httpx2
 
       - name: Run backend tests
         run: python -m pytest backend/tests -q

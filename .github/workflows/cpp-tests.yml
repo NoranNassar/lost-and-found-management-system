@@ -7,7 +7,7 @@ on:
       - main
       - master
       - feature/matching
-
+      - feature/dashboard
   pull_request:
     branches:
       - main
