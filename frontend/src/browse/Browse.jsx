@@ -1,5 +1,4 @@
-
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { getItems } from "../api";
 import "./Browse.css";
@@ -23,22 +22,62 @@ function Browse() {
   const [error, setError] = useState("");
   const [selectedItem, setSelectedItem] = useState(null);
 
-  async function loadItems(currentFilters = filters) {
+  // Pagination
+  const [page, setPage] = useState(1);
+  const [hasNextPage, setHasNextPage] = useState(false);
+  const [appliedFilters, setAppliedFilters] = useState(filters);
+
+  const requestId = useRef(0);
+  const pageSize = 10;
+
+  async function loadItems(
+    currentFilters = filters,
+    currentPage = 1
+  ) {
+    const currentRequest = ++requestId.current;
+
     try {
       setLoading(true);
       setError("");
 
       const data = await getItems({
         ...currentFilters,
-        page: 1,
-        limit: 10,
+        page: currentPage,
+        limit: pageSize,
       });
 
-      setItems(Array.isArray(data) ? data : []);
+      const result = Array.isArray(data) ? data : [];
+
+      let nextPageExists = false;
+
+      // Check if another page exists
+      if (result.length === pageSize) {
+        const nextPageData = await getItems({
+          ...currentFilters,
+          page: currentPage + 1,
+          limit: pageSize,
+        });
+
+        nextPageExists =
+          Array.isArray(nextPageData) &&
+          nextPageData.length > 0;
+      }
+
+      // Ignore outdated requests
+      if (currentRequest === requestId.current) {
+        setItems(result);
+        setPage(currentPage);
+        setHasNextPage(nextPageExists);
+        setAppliedFilters(currentFilters);
+      }
     } catch (err) {
-      setError("Unable to load items. Please try again.");
+      if (currentRequest === requestId.current) {
+        setError("Unable to load items. Please try again.");
+      }
     } finally {
-      setLoading(false);
+      if (currentRequest === requestId.current) {
+        setLoading(false);
+      }
     }
   }
 
@@ -48,13 +87,14 @@ function Browse() {
 
   function updateFilter(name, value) {
     const updatedFilters = { ...filters, [name]: value };
+
     setFilters(updatedFilters);
-    loadItems(updatedFilters);
+    loadItems(updatedFilters, 1);
   }
 
   function handleSearch(event) {
     event.preventDefault();
-    loadItems();
+    loadItems(filters, 1);
   }
 
   function handleDateChange(value) {
@@ -65,7 +105,7 @@ function Browse() {
     };
 
     setFilters(updatedFilters);
-    loadItems(updatedFilters);
+    loadItems(updatedFilters, 1);
   }
 
   function clearFilters() {
@@ -81,7 +121,7 @@ function Browse() {
     };
 
     setFilters(emptyFilters);
-    loadItems(emptyFilters);
+    loadItems(emptyFilters, 1);
   }
 
   function getCategoryIcon(category) {
@@ -130,7 +170,10 @@ function Browse() {
               placeholder="Search name or description"
               value={filters.keyword}
               onChange={(event) =>
-                setFilters({ ...filters, keyword: event.target.value })
+                setFilters({
+                  ...filters,
+                  keyword: event.target.value,
+                })
               }
             />
 
@@ -164,7 +207,9 @@ function Browse() {
 
             <select
               value={filters.color}
-              onChange={(event) => updateFilter("color", event.target.value)}
+              onChange={(event) =>
+                updateFilter("color", event.target.value)
+              }
             >
               <option value="">Color</option>
               <option value="Black">Black</option>
@@ -198,19 +243,25 @@ function Browse() {
               className="date-filter"
               type="date"
               value={filters.date_from}
-              onChange={(event) => handleDateChange(event.target.value)}
+              onChange={(event) =>
+                handleDateChange(event.target.value)
+              }
               aria-label="Filter by date"
             />
           </div>
 
           <div className="browse-toolbar">
-            <span className="items-count">{items.length} items</span>
+            <span className="items-count">
+              {items.length} items
+            </span>
 
             <div className="toolbar-actions">
               <select
                 className="sort-select"
                 value={filters.sort}
-                onChange={(event) => updateFilter("sort", event.target.value)}
+                onChange={(event) =>
+                  updateFilter("sort", event.target.value)
+                }
                 aria-label="Sort items"
               >
                 <option value="newest">Newest first</option>
@@ -228,8 +279,13 @@ function Browse() {
           </div>
         </form>
 
-        {loading && <p className="browse-message">Loading items...</p>}
-        {error && <p className="browse-error">{error}</p>}
+        {loading && (
+          <p className="browse-message">Loading items...</p>
+        )}
+
+        {error && (
+          <p className="browse-error">{error}</p>
+        )}
 
         {!loading && !error && (
           <div className="items-grid">
@@ -238,10 +294,15 @@ function Browse() {
             ) : (
               items.map((item, index) => (
                 <article className="item-card" key={item.id}>
-                  <div className={`item-image item-image-${index % 4}`}>
-                    <span className={`status-badge ${item.report_type}`}>
+                  <div
+                    className={`item-image item-image-${index % 4}`}
+                  >
+                    <span
+                      className={`status-badge ${item.report_type}`}
+                    >
                       {item.report_type}
                     </span>
+
                     <span className="category-emoji">
                       {getCategoryIcon(item.category)}
                     </span>
@@ -277,6 +338,35 @@ function Browse() {
                 </article>
               ))
             )}
+          </div>
+        )}
+
+        {/* Pagination */}
+        {!loading && !error && (page > 1 || hasNextPage) && (
+          <div className="browse-pagination">
+            <button
+              type="button"
+              className="clear-btn"
+              disabled={page === 1}
+              onClick={() =>
+                loadItems(appliedFilters, page - 1)
+              }
+            >
+              Previous
+            </button>
+
+            <span>Page {page}</span>
+
+            <button
+              type="button"
+              className="clear-btn"
+              disabled={!hasNextPage}
+              onClick={() =>
+                loadItems(appliedFilters, page + 1)
+              }
+            >
+              Next
+            </button>
           </div>
         )}
       </div>
