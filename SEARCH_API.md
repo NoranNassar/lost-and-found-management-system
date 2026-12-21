@@ -55,3 +55,31 @@ GET /api/items/?page=1&limit=10
 - Invalid date ranges return HTTP 400.
 - Invalid query parameters return HTTP 422.
 - Only active items are returned.
+
+## Frontend Pagination
+
+- Displays 10 items per page.
+- Supports Previous and Next navigation.
+- Preserves selected filters and sorting between pages.
+- Resets to the first page when search or filters change.
+- Disables navigation when no additional page is available.
+
+## Phase 2 Testing Results
+
+- Total backend test cases: 21
+- Passed: 21
+- Failed: 0
+- Frontend production build: Successful
+- Live integration testing: Pending
+
+Testing covers keyword search, individual and combined
+filters, sorting, pagination, input validation, special
+characters, and empty search results.
+
+## Phase 2 Improvements
+
+- Improved handling of special characters in search.
+- Expanded automated test coverage.
+- Added frontend pagination controls.
+- Prevented outdated API responses from overriding newer
+  search results.
