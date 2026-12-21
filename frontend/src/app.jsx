@@ -8,6 +8,7 @@ import Home from "./pages/home";
 import Browse from "./browse/Browse";
 import Dashboard from "./pages/dashboard";
 import Matches from "./pages/matches";
+import ReportItem from "./pages/ReportItem";
 
 import { AuthProvider } from "./context/AuthContext";
 import {
@@ -37,6 +38,7 @@ function App() {
 
             <Route element={<ProtectedRoute />}>
               <Route path="/dashboard" element={<Dashboard />} />
+                            <Route path="/report" element={<ReportItem />} />
             </Route>
 
             <Route path="/matches" element={<Matches />} />
