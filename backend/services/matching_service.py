@@ -5,7 +5,9 @@ from pathlib import Path
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 MATCHING_BUILD = PROJECT_ROOT / "matching_engine" / "build"
 
-sys.path.insert(0, str(MATCHING_BUILD))
+for matching_path in (MATCHING_BUILD, MATCHING_BUILD / "Release"):
+    if matching_path.is_dir() and str(matching_path) not in sys.path:
+        sys.path.insert(0, str(matching_path))
 
 
 def get_matching_module():
